@@ -1,0 +1,59 @@
+name: Check for API changes
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Every Monday at 9am UTC
+  workflow_dispatch:
+
+jobs:
+  check-openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch current OpenAPI spec
+        run: curl -s https://nubela.co/api/openapi3.yaml -o openapi-current.yaml
+
+      - name: Compare with snapshot
+        id: diff
+        run: |
+          if [ ! -f openapi-snapshot.yaml ]; then
+            echo "No snapshot found. Creating initial snapshot."
+            cp openapi-current.yaml openapi-snapshot.yaml
+            echo "changed=initial" >> "$GITHUB_OUTPUT"
+          elif ! diff -q openapi-snapshot.yaml openapi-current.yaml > /dev/null 2>&1; then
+            echo "API spec has changed."
+            diff openapi-snapshot.yaml openapi-current.yaml > openapi-diff.txt || true
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No changes detected."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open issue if spec changed
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const diff = fs.readFileSync('openapi-diff.txt', 'utf8');
+            const truncatedDiff = diff.length > 3000
+              ? diff.substring(0, 3000) + '\n\n... (truncated)'
+              : diff;
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `API spec changed — skill content may need updating`,
+              body: `The NinjaPear OpenAPI spec at \`https://nubela.co/api/openapi3.yaml\` has changed since the last snapshot.\n\n## Diff\n\`\`\`diff\n${truncatedDiff}\n\`\`\`\n\n## Action needed\n\n1. Review the changes above\n2. Update skill content if endpoints, parameters, or response schemas changed\n3. Update \`openapi-snapshot.yaml\` with the new spec\n4. Bump the version in \`ninjapear/SKILL.md\` frontmatter`,
+              labels: ['api-drift']
+            });
+
+      - name: Update snapshot
+        if: steps.diff.outputs.changed == 'initial'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add openapi-snapshot.yaml
+          git commit -m "Add initial OpenAPI snapshot"
+          git push
