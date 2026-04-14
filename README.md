@@ -55,7 +55,7 @@ Ask your AI agent to help you build:
 - [OpenAPI Spec](https://nubela.co/api/openapi3.yaml) -- Machine-readable API schema
 - [Python SDK](https://pypi.org/project/ninjapear/) -- `pip install ninjapear`
 - [JavaScript SDK](https://www.npmjs.com/package/ninjapear) -- `npm install ninjapear`
-- [MCP Server](https://github.com/NinjaPear/ninjapear-mcp) -- For querying data directly from AI assistants
+- [MCP Server](https://nubela.co/docs/#claude-ai) -- For querying data directly from AI assistants
 
 ## License
 
