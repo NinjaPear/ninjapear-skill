@@ -3,17 +3,21 @@
 Base URL: `https://nubela.co`
 Auth: `Authorization: Bearer YOUR_API_KEY`
 
+**Note on `website` / `employer_website` parameters:** Every endpoint that takes one of these parameters (everything except `GET /company/logo`) accepts either a URL/domain (e.g., `https://stripe.com`) or a free-form company name (e.g., `Stripe`). Names are resolved server-side at no extra credit cost. URL is preferred for precision; for ambiguous names, call `GET /company/website` first with `country_code`/`hint` to disambiguate.
+
 ---
 
 ## Company Logo
 
 `GET /api/v1/company/logo` | **FREE**
 
+**Note:** Unlike other endpoints, `website` here must be a URL or domain -- company names are not accepted (no inline name resolution).
+
 **Parameters:**
 
 | Name | Required | Type | Description |
 |------|----------|------|-------------|
-| `website` | Yes | string | Company website URL |
+| `website` | Yes | string | Company website URL or domain (URL/domain only -- no company names) |
 
 **Response:** Raw PNG image (128x128), Content-Type: `image/png`
 
@@ -23,15 +27,15 @@ Auth: `Authorization: Bearer YOUR_API_KEY`
 
 ## Company Details
 
-`GET /api/v1/company/details` | **2-5 credits**
+`GET /api/v1/company/details` | **3-6 credits**
 
-Cost: 2 base + 2 if `include_employee_count=true` + 1 if `follower_count=include`
+Cost: 3 base + 2 if `include_employee_count=true` + 1 if `follower_count=include`
 
 **Parameters:**
 
 | Name | Required | Type | Default | Description |
 |------|----------|------|---------|-------------|
-| `website` | Yes | string | - | Company website URL |
+| `website` | Yes | string | - | Company website URL or company name |
 | `include_employee_count` | No | bool | false | Fetch employee count via web search (+2 cr) |
 | `follower_count` | No | string | - | Pass `"include"` for X/Twitter follower counts (+1 cr) |
 
@@ -103,7 +107,7 @@ Cost: 2 base + 2 if `include_employee_count=true` + 1 if `follower_count=include
 | `ebitda_usd` | integer? | EBITDA USD |
 | `ebitda_captured_at` | string | EBITDA capture date |
 
-**Errors:** 400 (website unreachable, not charged), 404 (not found, **charged**)
+**Errors:** 400 (website unreachable, not charged), 404 (not found, **charged 3 cr**)
 
 ---
 
@@ -115,7 +119,7 @@ Cost: 2 base + 2 if `include_employee_count=true` + 1 if `follower_count=include
 
 | Name | Required | Type | Description |
 |------|----------|------|-------------|
-| `website` | Yes | string | Company website URL |
+| `website` | Yes | string | Company website URL or company name |
 
 **Response:**
 
@@ -135,7 +139,7 @@ Cost: 2 base + 2 if `include_employee_count=true` + 1 if `follower_count=include
 
 | Name | Required | Type | Description |
 |------|----------|------|-------------|
-| `website` | Yes | string | Company website URL |
+| `website` | Yes | string | Company website URL or company name |
 
 **Response:**
 
@@ -171,7 +175,7 @@ Base cost charged even on 404.
 
 | Name | Required | Type | Description |
 |------|----------|------|-------------|
-| `website` | Yes | string | Company website URL |
+| `website` | Yes | string | Company website URL or company name |
 
 **Response:**
 
@@ -202,6 +206,32 @@ Base cost charged even on 404.
 
 ---
 
+## Company Website Lookup
+
+`GET /api/v1/company/website` | **1 credit**
+
+Resolve a free-form company name to its canonical website URL. Cached results are served instantly. Charged on both 200 (matched) and 404 (no match).
+
+**Parameters:**
+
+| Name | Required | Type | Description |
+|------|----------|------|-------------|
+| `company_name` | Yes | string | Company name to resolve (e.g. `Stripe`) |
+| `country_code` | No | string | ISO 3166-1 alpha-2 country code (e.g. `us`, `gb`) to disambiguate same-named companies |
+| `hint` | No | string | Free-form hint (e.g. `payments`, `cloud storage`) to disambiguate by industry/keywords |
+
+**Response (200):**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `website` | string | Canonical website URL (e.g. `https://stripe.com`) |
+
+**Errors:**
+- 400 (missing `company_name` or invalid `country_code`, not charged)
+- 404 (no website match found, **charged 1 cr**) -- response: `{"error": "No website match could be found for the given company name"}`
+
+---
+
 ## Customer Listing
 
 `GET /api/v1/customer/listing` | **1 credit + 2/company returned**
@@ -212,7 +242,7 @@ Charged even for empty results.
 
 | Name | Required | Type | Default | Description |
 |------|----------|------|---------|-------------|
-| `website` | Yes | string | - | Company website URL |
+| `website` | Yes | string | - | Company website URL or company name |
 | `cursor` | No | string | null | Pagination cursor from `next_page` |
 | `page_size` | No | integer | 200 | Results per page (1-200) |
 | `quality_filter` | No | bool | true | Filter junk TLDs and unreachable sites |
@@ -256,7 +286,7 @@ Minimum 5 credits charged even if no results found.
 
 | Name | Required | Type | Description |
 |------|----------|------|-------------|
-| `website` | Yes | string | Company website URL |
+| `website` | Yes | string | Company website URL or company name |
 
 **Response:**
 
@@ -290,7 +320,7 @@ Charged even on 404.
 | `first_name` | Conditional | string | First name (with `employer_website`) |
 | `middle_name` | No | string | Middle name (improves accuracy) |
 | `last_name` | No | string | Last name (improves accuracy) |
-| `employer_website` | Conditional | string | Employer website URL |
+| `employer_website` | Conditional | string | Employer website URL or company name |
 | `role` | No | string | Job title (with `employer_website`) |
 
 **Valid combinations:** `work_email` alone, `first_name` + `employer_website`, `employer_website` + `role`
@@ -338,6 +368,34 @@ Charged even on 404.
 | `end_date` | string? | End (YYYY-MM) |
 
 **Errors:** 400 (invalid input, not charged), 404 (not found, **charged 3 cr**), 503 (service unavailable, not charged)
+
+---
+
+## Work Email
+
+`GET /api/v1/employee/work-email` | **2 credits on hit, 0.5 credit on miss**
+
+Find a person's work email given first name + employer domain. The 0.5 cr miss charge is a token anti-abuse fee when no email can be found or inferred.
+
+**Parameters:**
+
+| Name | Required | Type | Description |
+|------|----------|------|-------------|
+| `first_name` | Yes | string | Person's first name |
+| `domain` | Yes | string | Employer domain (e.g. `stripe.com`) |
+| `last_name` | No | string | Last name -- improves accuracy of pattern inference |
+| `_force_refresh` | No | bool | Bypass cache and re-resolve (default false) |
+
+**Response (200):**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `work_email` | string \| null | Best-effort work email. `null` if no public email was found AND no pattern could be inferred from the domain |
+
+**Errors:**
+- 400 (missing `first_name` or `domain`, not charged)
+- 503 (service temporarily unavailable, not charged) -- retry later
+- Note: 200 with `work_email: null` charges 0.5 cr (the miss-charge); 200 with a real email charges 2 cr
 
 ---
 

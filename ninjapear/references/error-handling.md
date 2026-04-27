@@ -26,11 +26,20 @@ Non-200 responses return JSON:
 ### 404 Charging Rules
 
 Most 404s are free, but these endpoints charge on 404:
-- `GET /company/details` -- charged (2 credits)
+- `GET /company/details` -- charged (3 credits)
 - `GET /company/funding` -- charged (2 credits)
 - `GET /employee/profile` -- charged (3 credits)
+- `GET /company/website` -- charged (1 credit) when no website match is found
 
 All other 404s are not charged.
+
+### 200-with-null Charging Rule (`/employee/work-email`)
+
+`GET /employee/work-email` is unique: it returns HTTP 200 even on a miss (with `work_email: null`), and charges:
+- **2 credits** on a successful lookup (`work_email` is a string)
+- **0.5 credits** on a miss (`work_email` is `null`) -- a token anti-abuse charge
+
+This is the only endpoint that charges sub-credit amounts.
 
 ## Rate Limiting
 
@@ -94,7 +103,7 @@ async function callWithRetry(apiFn, maxRetries = 3) {
 ```python
 # Check balance before a batch operation
 balance = meta_api.get_credit_balance()
-estimated_cost = len(companies) * 2  # 2 credits per company details call
+estimated_cost = len(companies) * 3  # 3 credits per company details call
 if balance.credit_balance < estimated_cost:
     print(f"Need ~{estimated_cost} credits, have {balance.credit_balance}. Top up first.")
 else:

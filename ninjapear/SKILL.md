@@ -110,17 +110,18 @@ Authorization: Bearer YOUR_API_KEY
 
 ## API Quick Reference
 
-All endpoints are at `https://nubela.co/api/v1/`. The `website` parameter always takes a URL (e.g. `https://stripe.com`), not a company name.
+All endpoints are at `https://nubela.co/api/v1/`. The `website` parameter accepts either a URL (e.g. `https://stripe.com`) or a company name (e.g. `Stripe`) -- names are resolved server-side at no extra credit cost. The exception is `GET /company/logo`, which requires a URL/domain. For ambiguous names, prefer calling `/company/website` first with `country_code`/`hint` to pin the exact entity.
 
 ### Company Data
 
 | Endpoint | SDK Method | Key Params | Cost | Returns |
 |----------|-----------|------------|------|---------|
-| `GET /company/details` | `CompanyAPIApi.get_company_details(website, include_employee_count?, follower_count?)` | `website` (required), `include_employee_count` (bool), `follower_count` ("include") | 2 cr (+2 employee, +1 followers) | name, description, industry, executives, addresses, social links, public_listing |
+| `GET /company/details` | `CompanyAPIApi.get_company_details(website, include_employee_count?, follower_count?)` | `website` (required), `include_employee_count` (bool), `follower_count` ("include") | 3 cr (+2 employee, +1 followers) | name, description, industry, executives, addresses, social links, public_listing |
 | `GET /company/employee-count` | `CompanyAPIApi.get_employee_count(website)` | `website` (required) | 2 cr | employee_count (integer) |
 | `GET /company/updates` | `CompanyAPIApi.get_company_updates(website)` | `website` (required) | 2 cr | blogs, x_profile, updates (blog posts and tweets) |
 | `GET /company/funding` | `CompanyAPIApi.get_company_funding(website)` | `website` (required) | 2 cr + 1/investor | total_funds_raised_usd, funding_rounds with investors |
-| `GET /company/logo` | `CompanyAPIApi.get_company_logo(website)` | `website` (required) | FREE | PNG image (128x128) |
+| `GET /company/logo` | `CompanyAPIApi.get_company_logo(website)` | `website` (required, URL/domain only) | FREE | PNG image (128x128) |
+| `GET /company/website` | `CompanyAPIApi.get_company_website(company_name, country_code?, hint?)` | `company_name` (required), `country_code` (ISO 3166-1 alpha-2), `hint` (disambiguator) | 1 cr | website (canonical URL) |
 
 ### Relationship Data
 
@@ -135,6 +136,7 @@ All endpoints are at `https://nubela.co/api/v1/`. The `website` parameter always
 |----------|-----------|------------|------|---------|
 | `GET /employee/profile` | `EmployeeAPIApi.get_person_profile(work_email?, first_name?, last_name?, employer_website?, role?)` | `work_email` OR (`first_name` + `employer_website`) OR (`employer_website` + `role`) | 3 cr | full_name, bio, work_experience, education, x_handle, location |
 | `GET /employee/similar` | `EmployeeAPIApi.get_similar_people(...)` | Same as person profile | 10 cr + 5/company searched | target profile + similar_people at competitor companies |
+| `GET /employee/work-email` | `EmployeeAPIApi.get_work_email(first_name, domain, last_name?)` | `first_name` (required), `domain` (required), `last_name` (improves accuracy) | 2 cr hit / 0.5 cr miss | work_email (string or null) |
 
 ### Utility
 
@@ -199,7 +201,11 @@ while True:
 
 ### The `website` Parameter
 
-All company-related endpoints take a **website URL** (e.g., `https://stripe.com`), not a company name. Always pass a URL. If the user only has a company name, you'll need to resolve the website first.
+All company-keyed endpoints (`/company/details`, `/company/employee-count`, `/company/updates`, `/company/funding`, `/customer/listing`, `/competitor/listing`) accept either a **website URL** (e.g., `https://stripe.com`) or a **company name** (e.g., `Stripe`) in the `website` parameter. The same applies to the `employer_website` parameter on `/employee/profile` and `/employee/similar`.
+
+- **Prefer URLs** when known -- they're faster and unambiguous.
+- **Names** are resolved server-side at no extra credit cost, but the inline resolver always uses `country_code=None`. For ambiguous names (e.g., several companies named "Acme"), call `GET /company/website` first (1 cr) with `country_code` and/or `hint` to disambiguate, then pass the returned URL.
+- **Exception**: `GET /company/logo` requires a URL/domain -- no inline name resolution.
 
 ### Credit Cost Awareness
 

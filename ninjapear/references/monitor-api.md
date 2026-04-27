@@ -9,6 +9,8 @@ The Monitor API lets you track company updates (blog posts, X/Twitter posts, web
 - **Baseline**: When a target is first added, NinjaPear captures a baseline snapshot. Updates appearing after the baseline are treated as new. `is_baseline_complete` indicates this status.
 - **Suspension**: Feeds can be suspended (manually or due to insufficient credits). Suspended feeds stop polling.
 
+**Path alias:** Every Monitor API route is also available without the `/monitor/` prefix -- `/api/v1/feeds*` is an alias for `/api/v1/monitor/feeds*` (e.g., `GET /api/v1/feeds` works identically to `GET /api/v1/monitor/feeds`). Examples below use the canonical `/monitor/feeds*` form.
+
 ## Pricing
 
 | Operation | Cost |

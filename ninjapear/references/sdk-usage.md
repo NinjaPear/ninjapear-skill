@@ -52,11 +52,14 @@ const metaApi = new NinjaPear.MetaAPIApi(client);
 ### Python
 
 ```python
-# Cost: 2 credits (base)
+# Cost: 3 credits (base)
 details = company_api.get_company_details(website="https://stripe.com")
 print(details.name, details.industry, details.description)
 print(details.executives)  # List of Executive objects
 print(details.addresses)   # List of Address objects
+
+# A company name also works (resolved server-side at no extra cost):
+details = company_api.get_company_details(website="Stripe")
 
 # With employee count (+2 credits) and follower count (+1 credit)
 details = company_api.get_company_details(
@@ -70,11 +73,16 @@ print(details.employee_count, details.follower_count)
 ### JavaScript
 
 ```javascript
-// Cost: 2 credits (base)
+// Cost: 3 credits (base)
 companyApi.getCompanyDetails("https://stripe.com", {}, (err, data) => {
   console.log(data.name, data.industry, data.description);
   console.log(data.executives);
   console.log(data.addresses);
+});
+
+// A company name also works (resolved server-side at no extra cost):
+companyApi.getCompanyDetails("Stripe", {}, (err, data) => {
+  console.log(data.name);
 });
 
 // With options
@@ -190,6 +198,42 @@ companyApi.getCompanyLogo("https://stripe.com", (err, data) => {
 
 // Or use the URL directly:
 // https://nubela.co/api/v1/company/logo?website=https%3A%2F%2Fstripe.com
+```
+
+---
+
+## Company Website Lookup
+
+### Python
+
+```python
+# Cost: 1 credit (charged on both match and 404 no-match)
+result = company_api.get_company_website(company_name="Stripe")
+print(result.website)  # "https://stripe.com"
+
+# Disambiguate same-named companies by country
+result = company_api.get_company_website(company_name="Acme", country_code="us")
+
+# Disambiguate by industry/keyword hint
+result = company_api.get_company_website(company_name="Acme", hint="cloud storage")
+```
+
+### JavaScript
+
+```javascript
+// Cost: 1 credit (charged on both match and 404 no-match)
+companyApi.getCompanyWebsite("Stripe", {}, (err, data) => {
+  console.log(data.website);  // "https://stripe.com"
+});
+
+// Disambiguate same-named companies
+companyApi.getCompanyWebsite("Acme", { countryCode: "us" }, (err, data) => {
+  console.log(data.website);
+});
+
+companyApi.getCompanyWebsite("Acme", { hint: "cloud storage" }, (err, data) => {
+  console.log(data.website);
+});
 ```
 
 ---
@@ -310,6 +354,50 @@ employeeApi.getPersonProfile({
   data.workExperience.forEach(job => {
     console.log(`  ${job.role} at ${job.companyName}`);
   });
+});
+```
+
+---
+
+## Work Email
+
+### Python
+
+```python
+# Cost: 2 credits on hit, 0.5 credit on miss (anti-abuse token charge)
+result = employee_api.get_work_email(first_name="Patrick", domain="stripe.com")
+if result.work_email:
+    print(f"Found: {result.work_email}")  # e.g. "patrick@stripe.com"
+else:
+    # 0.5 cr charged when no email found AND no pattern could be inferred
+    print("No work email found")
+
+# Add last_name to improve accuracy of pattern inference
+result = employee_api.get_work_email(
+    first_name="Patrick",
+    last_name="Collison",
+    domain="stripe.com"
+)
+```
+
+### JavaScript
+
+```javascript
+// Cost: 2 credits on hit, 0.5 credit on miss
+employeeApi.getWorkEmail("Patrick", "stripe.com", {}, (err, data) => {
+  if (data.workEmail) {
+    console.log(`Found: ${data.workEmail}`);
+  } else {
+    // 0.5 cr charged when no email found
+    console.log("No work email found");
+  }
+});
+
+// With last_name for better accuracy
+employeeApi.getWorkEmail("Patrick", "stripe.com", {
+  lastName: "Collison"
+}, (err, data) => {
+  console.log(data.workEmail);
 });
 ```
 
